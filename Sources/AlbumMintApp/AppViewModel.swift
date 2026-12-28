@@ -110,11 +110,15 @@ private struct EvaluationSnapshot: Sendable {
 }
 
 public enum ActiveSheet: Identifiable, Equatable, Sendable {
+    case welcome
+    case help
     case confirmNewAlbum
     case addToExisting
 
     public var id: String {
         switch self {
+        case .welcome: return "welcome"
+        case .help: return "help"
         case .confirmNewAlbum: return "confirmNewAlbum"
         case .addToExisting: return "addToExisting"
         }
@@ -206,6 +210,7 @@ public final class AppViewModel {
             }
             if oldValue != columnCount {
                 layout = MasonryLayout(items: matchedItems, columnCount: columnCount)
+                persistStateIfConfigured()
             }
         }
     }
@@ -215,16 +220,25 @@ public final class AppViewModel {
         }
     }
     public private(set) var mapCameraZoomTrigger: Int = 0
-    public var selectedPlaceLabel: String = L10n.text("Old Port, Montreal")
+    public var selectedPlaceLabel: String = L10n.text("Old Port, Montreal") {
+        didSet {
+            if selectedPlaceLabel != oldValue {
+                persistStateIfConfigured()
+            }
+        }
+    }
 
     public var isQuickPreviewPresented: Bool = false
     public var activeSheet: ActiveSheet?
+    public let appVersion: String
     public private(set) var writableAlbums: [PhotoAlbumSummary] = []
     public private(set) var isLoadingAlbums: Bool = false
     public private(set) var isWritingAlbum: Bool = false
     public var sheetWriteError: String?
     public var statusToast: StatusToast?
 
+    @ObservationIgnored private let stateStore: (any AppStateStore)?
+    @ObservationIgnored private var isRestoringState = false
     @ObservationIgnored private let observationHolder = ObservationTokenHolder()
     // Keep high-frequency map changes independent of criteria observed by the photo grid.
     private var placeDraft: PlaceFilter?
@@ -240,15 +254,22 @@ public final class AppViewModel {
     @ObservationIgnored private var toastDismissTask: Task<Void, Never>?
     @ObservationIgnored private var albumAssetIDCache: [String: Set<String>] = [:]
 
-    public init(service: any PhotoLibraryService) {
+    public init(
+        service: any PhotoLibraryService,
+        stateStore: (any AppStateStore)? = nil,
+        appVersion: String = AppViewModel.bundleAppVersion
+    ) {
         self.service = service
+        self.stateStore = stateStore
+        self.appVersion = appVersion
+        self.isRestoringState = true
         self.criteria = FilterCriteria(
             isDateEnabled: false,
             dateFilter: .preset(.last30Days),
             isPlaceEnabled: false,
             placeFilter: PlaceFilter(
-                center: GeoCoordinate(latitude: 45.5048, longitude: -73.5535),
-                radiusMeters: 1000
+                center: PlaceFilter.defaultCenter,
+                radiusMeters: PlaceFilter.defaultRadiusMeters
             ),
             isTimeEnabled: false,
             timeFilter: TimeOfDayFilter(fromMinutes: 21 * 60, throughMinutes: 3 * 60),
@@ -256,6 +277,28 @@ public final class AppViewModel {
             mediaMode: .all
         )
         self.authorizationStatus = service.authorizationStatus()
+
+        if let saved = stateStore?.loadState() {
+            self.criteria = saved.restoredCriteria()
+            if !saved.selectedPlaceLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                self.selectedPlaceLabel = saved.selectedPlaceLabel
+            }
+            self.columnCount = saved.clampedColumnCount
+        }
+        self.isRestoringState = false
+
+        if let stateStore, stateStore.dismissedWelcomeVersion() != appVersion {
+            self.activeSheet = .welcome
+        }
+
+        if criteria.hasActivePrimaryFilter,
+           service.isDemoMode || authorizationStatus == .authorized || authorizationStatus == .limited {
+            scheduleLibraryLoad()
+        }
+    }
+
+    public static var bundleAppVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
     }
 
     public convenience init(arguments: [String] = CommandLine.arguments) {
@@ -263,7 +306,64 @@ public final class AppViewModel {
         let selectedService: any PhotoLibraryService = isDemo
             ? DemoPhotoLibraryService()
             : PhotoKitLibraryService()
-        self.init(service: selectedService)
+        let selectedStore: any AppStateStore = isDemo
+            ? InMemoryAppStateStore()
+            : UserDefaultsAppStateStore()
+        self.init(service: selectedService, stateStore: selectedStore)
+    }
+
+    public var isWelcomeDismissedForCurrentVersion: Bool {
+        stateStore?.dismissedWelcomeVersion() == appVersion
+    }
+
+    public func openWelcomeSheet() {
+        sheetWriteError = nil
+        activeSheet = .welcome
+    }
+
+    public func openHelpSheet() {
+        sheetWriteError = nil
+        activeSheet = .help
+    }
+
+    public func dismissWelcome(dontShowAgainForVersion: Bool) {
+        if let stateStore {
+            if dontShowAgainForVersion {
+                stateStore.setDismissedWelcomeVersion(appVersion)
+            } else if stateStore.dismissedWelcomeVersion() == appVersion {
+                stateStore.setDismissedWelcomeVersion(nil)
+            }
+        }
+        if activeSheet == .welcome {
+            activeSheet = nil
+        }
+    }
+
+    public func flushPendingState() {
+        guard let stateStore else { return }
+        var effectiveCriteria = criteria
+        if let placeDraft {
+            effectiveCriteria.placeFilter = placeDraft
+            effectiveCriteria.isPlaceEnabled = true
+        }
+        stateStore.saveState(
+            PersistedAppState(
+                criteria: effectiveCriteria,
+                selectedPlaceLabel: selectedPlaceLabel,
+                columnCount: columnCount
+            )
+        )
+    }
+
+    private func persistStateIfConfigured() {
+        guard !isRestoringState, let stateStore else { return }
+        stateStore.saveState(
+            PersistedAppState(
+                criteria: criteria,
+                selectedPlaceLabel: selectedPlaceLabel,
+                columnCount: columnCount
+            )
+        )
     }
 
     // MARK: - Derived Properties
@@ -502,6 +602,9 @@ public final class AppViewModel {
     // MARK: - Library Loading & Observation (Zero-Active-Filter + TCC Guarded)
 
     private func handleCriteriaChanged(from oldValue: FilterCriteria) {
+        guard !isRestoringState else { return }
+        persistStateIfConfigured()
+
         if !isCommittingMapEdit && !oldValue.isPlaceEnabled && criteria.isPlaceEnabled {
             mapCameraZoomTrigger += 1
         }

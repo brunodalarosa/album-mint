@@ -992,4 +992,191 @@ extension AppViewModelTests {
         XCTAssertTrue(dateline.contains(GeoCoordinate(latitude: 0, longitude: -179.9)))
         XCTAssertFalse(dateline.contains(GeoCoordinate(latitude: 0, longitude: 0)))
     }
+
+    func testDefaultsUseLast30DaysAnd250MeterRadius() {
+        let now = Date()
+        let calendar = Calendar.current
+        let expectedRange = DateFilter.preset(.last30Days, now: now, calendar: calendar)
+
+        let freshCriteria = FilterCriteria()
+        XCTAssertEqual(freshCriteria.placeFilter.radiusMeters, 250.0, accuracy: 0.001)
+        XCTAssertEqual(
+            calendar.startOfDay(for: freshCriteria.dateFilter.from),
+            calendar.startOfDay(for: expectedRange.from)
+        )
+        XCTAssertEqual(
+            calendar.startOfDay(for: freshCriteria.dateFilter.through),
+            calendar.startOfDay(for: expectedRange.through)
+        )
+
+        let spy = SpyPhotoLibraryService(authorizationStatus: .notDetermined)
+        let model = AppViewModel(service: spy)
+        XCTAssertEqual(model.placeRadiusMeters, 250.0, accuracy: 0.001)
+        XCTAssertEqual(
+            calendar.startOfDay(for: model.dateFrom),
+            calendar.startOfDay(for: expectedRange.from)
+        )
+        XCTAssertEqual(
+            calendar.startOfDay(for: model.dateThrough),
+            calendar.startOfDay(for: expectedRange.through)
+        )
+        XCTAssertFalse(model.hasActivePrimaryFilter)
+    }
+
+    func testCrossSessionPersistenceRestoresDatePlaceTimeAndFlushesPendingDraft() async throws {
+        let suiteName = "com.balzana.AlbumMint.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = UserDefaultsAppStateStore(defaults: defaults)
+
+        let calendar = Calendar.current
+        let customFrom = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 2, day: 10)))
+        let customThrough = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 8, day: 20)))
+        let gym = GeoCoordinate(latitude: 45.5318, longitude: -73.5966)
+        let nudgedGym = GeoCoordinate(latitude: 45.5325, longitude: -73.5950)
+
+        let spy1 = SpyPhotoLibraryService(
+            authorizationStatus: .authorized,
+            items: [makeItem(id: "gym1", date: customFrom, coordinate: nudgedGym)]
+        )
+        let session1 = AppViewModel(service: spy1, stateStore: store, appVersion: "1.0.0")
+        session1.isDateEnabled = true
+        session1.dateFrom = customFrom
+        session1.dateThrough = customThrough
+        session1.selectSearchedPlace(coordinate: gym, label: "My Gym")
+        session1.applyPlaceRadiusPreset(100)
+        session1.isTimeEnabled = true
+        session1.timeFromMinutes = 6 * 60 + 30
+        session1.timeThroughMinutes = 9 * 60
+        session1.hideScreenshots = true
+        session1.mediaMode = .photos
+        session1.columnCount = 3
+
+        // Simulate quitting during a 0.5s pin-drag debounce window.
+        session1.previewPlacePin(at: nudgedGym)
+        session1.previewRadius(180)
+        session1.flushPendingState()
+
+        // Session 2: authorized returning user restores exact configuration and auto-loads.
+        let spy2 = SpyPhotoLibraryService(
+            authorizationStatus: .authorized,
+            items: [makeItem(id: "gym1", date: customFrom, coordinate: nudgedGym)]
+        )
+        let session2 = AppViewModel(service: spy2, stateStore: store, appVersion: "1.0.0")
+        XCTAssertTrue(session2.isDateEnabled)
+        XCTAssertEqual(session2.dateFrom, customFrom)
+        XCTAssertEqual(session2.dateThrough, customThrough)
+        XCTAssertTrue(session2.isPlaceEnabled)
+        XCTAssertEqual(session2.placeCenter, nudgedGym)
+        XCTAssertEqual(session2.placeRadiusMeters, 180, accuracy: 0.01)
+        XCTAssertEqual(session2.selectedPlaceLabel, L10n.text("Dropped pin"))
+        XCTAssertTrue(session2.isTimeEnabled)
+        XCTAssertEqual(session2.timeFromMinutes, 6 * 60 + 30)
+        XCTAssertEqual(session2.timeThroughMinutes, 9 * 60)
+        XCTAssertTrue(session2.hideScreenshots)
+        XCTAssertEqual(session2.mediaMode, .photos)
+        XCTAssertEqual(session2.columnCount, 3)
+
+        await waitUntilLoaded(session2)
+        XCTAssertEqual(spy2.fetchAllMetadataCallCount, 1)
+
+        // Restoring with .notDetermined must NOT fire an automatic TCC prompt on launch.
+        let spyNotDetermined = SpyPhotoLibraryService(authorizationStatus: .notDetermined)
+        let session3 = AppViewModel(service: spyNotDetermined, stateStore: store, appVersion: "1.0.0")
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertTrue(session3.hasActivePrimaryFilter)
+        XCTAssertTrue(session3.needsPhotosPermissionPrompt)
+        XCTAssertEqual(spyNotDetermined.requestAuthorizationCallCount, 0)
+        XCTAssertEqual(spyNotDetermined.fetchAllMetadataCallCount, 0)
+    }
+
+    func testWelcomeModalShowsUntilDismissedForCurrentVersionAndReturnsOnNextVersion() {
+        let store = InMemoryAppStateStore()
+        let spy = SpyPhotoLibraryService(authorizationStatus: .notDetermined)
+
+        // Launch 1 on 1.0.0: Welcome sheet is shown automatically.
+        let launch1 = AppViewModel(service: spy, stateStore: store, appVersion: "1.0.0")
+        XCTAssertEqual(launch1.activeSheet, .welcome)
+        XCTAssertFalse(launch1.isWelcomeDismissedForCurrentVersion)
+
+        // Dismiss WITHOUT checking "don't show again": closes sheet, but returns next launch.
+        launch1.dismissWelcome(dontShowAgainForVersion: false)
+        XCTAssertNil(launch1.activeSheet)
+        XCTAssertNil(store.dismissedWelcomeVersion())
+
+        // Launch 2 on 1.0.0: Welcome sheet appears again.
+        let launch2 = AppViewModel(service: spy, stateStore: store, appVersion: "1.0.0")
+        XCTAssertEqual(launch2.activeSheet, .welcome)
+
+        // Dismiss WITH "don't show again for this version": persists "1.0.0".
+        launch2.dismissWelcome(dontShowAgainForVersion: true)
+        XCTAssertNil(launch2.activeSheet)
+        XCTAssertEqual(store.dismissedWelcomeVersion(), "1.0.0")
+        XCTAssertTrue(launch2.isWelcomeDismissedForCurrentVersion)
+
+        // Launch 3 on 1.0.0: Welcome sheet stays suppressed.
+        let launch3 = AppViewModel(service: spy, stateStore: store, appVersion: "1.0.0")
+        XCTAssertNil(launch3.activeSheet)
+
+        // Reopening from Help and unchecking re-enables it for 1.0.0.
+        launch3.openWelcomeSheet()
+        XCTAssertEqual(launch3.activeSheet, .welcome)
+        launch3.dismissWelcome(dontShowAgainForVersion: false)
+        XCTAssertNil(store.dismissedWelcomeVersion())
+
+        // Re-dismiss for 1.0.0, then upgrade to 1.1.0: Welcome sheet returns automatically.
+        launch3.dismissWelcome(dontShowAgainForVersion: true)
+        let upgraded = AppViewModel(service: spy, stateStore: store, appVersion: "1.1.0")
+        XCTAssertEqual(upgraded.activeSheet, .welcome)
+        XCTAssertFalse(upgraded.isWelcomeDismissedForCurrentVersion)
+    }
+
+    func testPersistedAppStateSanitizesInvalidValuesOnRestore() {
+        let later = Date(timeIntervalSince1970: 2_000_000)
+        let earlier = Date(timeIntervalSince1970: 1_000_000)
+        let corrupt = PersistedAppState(
+            isDateEnabled: true,
+            dateFrom: later,
+            dateThrough: earlier,
+            isPlaceEnabled: true,
+            placeCenter: GeoCoordinate(latitude: 999, longitude: .nan),
+            placeRadiusMeters: .infinity,
+            selectedPlaceLabel: "Corrupt",
+            isTimeEnabled: true,
+            timeFromMinutes: -40,
+            timeThroughMinutes: 5000,
+            hideScreenshots: false,
+            mediaModeRawValue: "InvalidMode",
+            columnCount: 99
+        )
+
+        let restored = corrupt.restoredCriteria()
+        XCTAssertEqual(restored.dateFilter.from, earlier)
+        XCTAssertEqual(restored.dateFilter.through, later)
+        XCTAssertEqual(restored.placeFilter.center, PlaceFilter.defaultCenter)
+        XCTAssertEqual(restored.placeFilter.radiusMeters, PlaceFilter.defaultRadiusMeters, accuracy: 0.001)
+        XCTAssertEqual(restored.timeFilter.fromMinutes, 0)
+        XCTAssertEqual(restored.timeFilter.throughMinutes, 1439)
+        XCTAssertEqual(restored.mediaMode, .all)
+        XCTAssertEqual(corrupt.clampedColumnCount, 6)
+    }
+
+    func testHelpSheetAndAboutCreditsContent() {
+        let spy = SpyPhotoLibraryService(authorizationStatus: .notDetermined)
+        let model = AppViewModel(service: spy)
+        XCTAssertNil(model.activeSheet)
+
+        model.openHelpSheet()
+        XCTAssertEqual(model.activeSheet, .help)
+
+        model.openWelcomeSheet()
+        XCTAssertEqual(model.activeSheet, .welcome)
+
+        model.dismissSheet()
+        XCTAssertNil(model.activeSheet)
+
+        let credits = AlbumMintAbout.makeCredits().string
+        XCTAssertTrue(credits.contains("Designed by Bruno Dala Rosa"))
+        XCTAssertTrue(credits.contains("Proudly OpenSource"))
+    }
 }
