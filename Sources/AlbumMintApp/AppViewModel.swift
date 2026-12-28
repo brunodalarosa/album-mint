@@ -111,12 +111,14 @@ private struct EvaluationSnapshot: Sendable {
 
 public enum ActiveSheet: Identifiable, Equatable, Sendable {
     case welcome
+    case help
     case confirmNewAlbum
     case addToExisting
 
     public var id: String {
         switch self {
         case .welcome: return "welcome"
+        case .help: return "help"
         case .confirmNewAlbum: return "confirmNewAlbum"
         case .addToExisting: return "addToExisting"
         }
@@ -317,6 +319,11 @@ public final class AppViewModel {
     public func openWelcomeSheet() {
         sheetWriteError = nil
         activeSheet = .welcome
+    }
+
+    public func openHelpSheet() {
+        sheetWriteError = nil
+        activeSheet = .help
     }
 
     public func dismissWelcome(dontShowAgainForVersion: Bool) {

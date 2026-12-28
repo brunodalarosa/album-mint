@@ -7,6 +7,7 @@ All notable changes to **AlbumMint** are documented in this file.
 ### Added
 - **Cross-session state persistence:** Saves and restores Date, Place (pin, radius, label), Time of day, screenshot/media toolbar filters, and grid column density across app launches via privacy-safe `UserDefaults` storage (zero photo/album IDs stored; `--demo` stays isolated).
 - **Apple-style Welcome modal:** Shows a concise `Welcome to AlbumMint` tutorial sheet on launch with a `Don’t show this again for this version` checkbox (automatically returning on future app versions, and always reopenable via `Help → Welcome to AlbumMint`).
+- **AlbumMint Help & About credits:** Replaced the empty system Help menu action with a compact in-app `AlbumMint Help` guide (`⌘?`) covering filters, map gestures, keyboard shortcuts, and non-destructive album safety, and added `"Designed by Bruno Dala Rosa"` and `"Proudly OpenSource"` to the native `About AlbumMint` panel.
 
 ### Changed
 - **Updated defaults:** Default Place radius is now `250 m` (paired with Date defaulting to `Last 30d`).

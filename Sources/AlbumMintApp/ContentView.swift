@@ -96,6 +96,8 @@ struct ContentView: View {
             switch sheet {
             case .welcome:
                 WelcomeSheetView(viewModel: viewModel)
+            case .help:
+                HelpSheetView(viewModel: viewModel)
             case .confirmNewAlbum:
                 ConfirmNewAlbumSheet(viewModel: viewModel)
             case .addToExisting:
