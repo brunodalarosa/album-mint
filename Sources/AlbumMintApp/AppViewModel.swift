@@ -298,18 +298,57 @@ public final class AppViewModel {
     }
 
     public static var bundleAppVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.1"
     }
 
     public convenience init(arguments: [String] = CommandLine.arguments) {
         let isDemo = arguments.contains("--demo")
+        let demoPhotosDir: URL? = {
+            guard isDemo,
+                  let flagIndex = arguments.firstIndex(of: "--demo-photos"),
+                  flagIndex + 1 < arguments.count else { return nil }
+            return URL(fileURLWithPath: arguments[flagIndex + 1])
+        }()
+
         let selectedService: any PhotoLibraryService = isDemo
-            ? DemoPhotoLibraryService()
+            ? DemoPhotoLibraryService(customPhotosDirectory: demoPhotosDir)
             : PhotoKitLibraryService()
+
+        let demoGrid = isDemo && arguments.contains("--demo-grid")
+        let demoMap = isDemo && arguments.contains("--demo-map")
+        let demoConfirm = isDemo && arguments.contains("--demo-confirm")
+        let hasDemoPreset = demoGrid || demoMap || demoConfirm
+
         let selectedStore: any AppStateStore = isDemo
-            ? InMemoryAppStateStore()
+            ? InMemoryAppStateStore(dismissedWelcomeVersion: hasDemoPreset ? Self.bundleAppVersion : nil)
             : UserDefaultsAppStateStore()
         self.init(service: selectedService, stateStore: selectedStore)
+
+        if hasDemoPreset {
+            applyDatePreset(.thisYear)
+            selectSearchedPlace(
+                coordinate: GeoCoordinate(latitude: 45.5048, longitude: -73.5535),
+                label: L10n.text("Old Port, Montreal")
+            )
+            applyPlaceRadiusPreset(demoMap ? 1000 : 4000)
+            hideScreenshots = true
+            isMapExpanded = demoMap
+
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let loadTask = self.activeLoadTask {
+                    await loadTask.value
+                } else {
+                    await self.loadLibraryIfNeeded()
+                }
+                if demoGrid, self.matchedItems.count > 2 {
+                    self.toggleExclusion(for: self.matchedItems[2].id)
+                }
+                if demoConfirm, self.canWriteSelection {
+                    self.openConfirmNewAlbumSheet()
+                }
+            }
+        }
     }
 
     public var isWelcomeDismissedForCurrentVersion: Bool {

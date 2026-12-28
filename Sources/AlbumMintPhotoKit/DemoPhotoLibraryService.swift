@@ -94,14 +94,38 @@ public final class DemoPhotoLibraryService: PhotoLibraryService, @unchecked Send
 
     private let records: [DemoRecord]
     private let recordsByID: [String: DemoRecord]
+    private let orientationIndexByID: [String: Int]
     private let validIDs: Set<String>
     private let albumStore: AlbumStore
+    private let customPortraitURLs: [URL]
+    private let customLandscapeURLs: [URL]
 
-    public init(now: Date = Date(), calendar: Calendar = .current) {
+    public init(
+        now: Date = Date(),
+        calendar: Calendar = .current,
+        customPhotosDirectory: URL? = nil
+    ) {
         let built = Self.buildSyntheticLibrary(now: now, calendar: calendar)
         self.records = built
         self.recordsByID = Dictionary(uniqueKeysWithValues: built.map { ($0.item.id, $0) })
+        var portraitCounter = 0
+        var landscapeCounter = 0
+        var orientMap: [String: Int] = [:]
+        for record in built where !record.item.isScreenshot {
+            if record.item.pixelHeight >= record.item.pixelWidth {
+                orientMap[record.item.id] = portraitCounter
+                portraitCounter += 1
+            } else {
+                orientMap[record.item.id] = landscapeCounter
+                landscapeCounter += 1
+            }
+        }
+        self.orientationIndexByID = orientMap
         self.validIDs = Set(built.map(\.item.id))
+
+        let custom = Self.loadCustomPhotoURLs(from: customPhotosDirectory)
+        self.customPortraitURLs = custom.portrait
+        self.customLandscapeURLs = custom.landscape
 
         let firstOldPortIDs = built.prefix(6).map(\.item.id)
         let summerOverlapIDs = Array(built.dropFirst(3).prefix(3).map(\.item.id))
@@ -143,6 +167,11 @@ public final class DemoPhotoLibraryService: PhotoLibraryService, @unchecked Send
 
     public func loadThumbnail(for itemID: String, targetSize: CGSize) async -> NSImage? {
         guard let record = recordsByID[itemID] else { return nil }
+        if !record.item.isScreenshot, let customURL = customPhotoURL(for: record.item) {
+            return await Task.detached(priority: .userInitiated) {
+                NSImage(contentsOf: customURL)
+            }.value
+        }
         let clampedSize = CGSize(
             width: min(max(targetSize.width, 140), 520),
             height: min(max(targetSize.height, 140), 520)
@@ -154,6 +183,41 @@ public final class DemoPhotoLibraryService: PhotoLibraryService, @unchecked Send
                 targetSize: clampedSize
             )
         }.value
+    }
+
+    private func customPhotoURL(for item: PhotoItem) -> URL? {
+        let index = orientationIndexByID[item.id] ?? 0
+        let isPortrait = item.pixelHeight >= item.pixelWidth
+        let pool = isPortrait
+            ? (customPortraitURLs.isEmpty ? customLandscapeURLs : customPortraitURLs)
+            : (customLandscapeURLs.isEmpty ? customPortraitURLs : customLandscapeURLs)
+        guard !pool.isEmpty else { return nil }
+        return pool[index % pool.count]
+    }
+
+    private static func loadCustomPhotoURLs(from directory: URL?) -> (portrait: [URL], landscape: [URL]) {
+        guard let directory else { return ([], []) }
+        let allowed = Set(["jpg", "jpeg", "png", "heic", "webp"])
+        guard let urls = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else {
+            return ([], [])
+        }
+        var portrait: [URL] = []
+        var landscape: [URL] = []
+        for url in urls.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            guard allowed.contains(url.pathExtension.lowercased()),
+                  let image = NSImage(contentsOf: url) else { continue }
+            let size = image.size
+            if size.height >= size.width {
+                portrait.append(url)
+            } else {
+                landscape.append(url)
+            }
+        }
+        return (portrait, landscape)
     }
 
     public func loadQuickPreview(for item: PhotoItem) async -> PhotoPreviewContent? {
