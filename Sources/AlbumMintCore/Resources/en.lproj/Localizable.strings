@@ -116,3 +116,13 @@
 "Dropped pin" = "Dropped pin";
 "Drag the pin or double-click to move it. Press and hold to grow the radius." = "Drag the pin or double-click to move it. Press and hold to grow the radius.";
 "View grid →" = "View grid →";
+"Welcome to AlbumMint" = "Welcome to AlbumMint";
+"Build Apple Photos albums from live filters — without ever deleting a photo." = "Build Apple Photos albums from live filters — without ever deleting a photo.";
+"Filter by Date, Place, and Time" = "Filter by Date, Place, and Time";
+"Toggle any mix of conditions in the sidebar. AlbumMint waits until a filter is active before reading photo metadata." = "Toggle any mix of conditions in the sidebar. AlbumMint waits until a filter is active before reading photo metadata.";
+"Pin & Resize Directly on the Map" = "Pin & Resize Directly on the Map";
+"Search an address, drag the pin smoothly, double-click anywhere to move it, or press and hold to grow the radius." = "Search an address, drag the pin smoothly, double-click anywhere to move it, or press and hold to grow the radius.";
+"Preview Safely, Mint Non-Destructively" = "Preview Safely, Mint Non-Destructively";
+"Click matches to exclude them or press Space to preview, then create a new album or append while skipping duplicates." = "Click matches to exclude them or press Space to preview, then create a new album or append while skipping duplicates.";
+"Don’t show this again for this version" = "Don’t show this again for this version";
+"Continue" = "Continue";

@@ -56,6 +56,8 @@ public struct DateFilter: Equatable, Sendable {
 public struct PlaceFilter: Equatable, Sendable {
     public static let minRadiusMeters: Double = 50.0
     public static let maxRadiusMeters: Double = 50_000.0
+    public static let defaultRadiusMeters: Double = 250.0
+    public static let defaultCenter = GeoCoordinate(latitude: 45.5048, longitude: -73.5535)
     public static let presetRadiiMeters: [Double] = [100, 250, 1000]
 
     public var center: GeoCoordinate
@@ -150,8 +152,8 @@ public struct FilterCriteria: Equatable, Sendable {
         dateFilter: DateFilter = .preset(.last30Days),
         isPlaceEnabled: Bool = false,
         placeFilter: PlaceFilter = PlaceFilter(
-            center: GeoCoordinate(latitude: 45.5048, longitude: -73.5535),
-            radiusMeters: 1000
+            center: PlaceFilter.defaultCenter,
+            radiusMeters: PlaceFilter.defaultRadiusMeters
         ),
         isTimeEnabled: Bool = false,
         timeFilter: TimeOfDayFilter = TimeOfDayFilter(fromMinutes: 9 * 60, throughMinutes: 18 * 60),
