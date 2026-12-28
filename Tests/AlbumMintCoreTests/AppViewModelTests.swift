@@ -1160,4 +1160,23 @@ extension AppViewModelTests {
         XCTAssertEqual(restored.mediaMode, .all)
         XCTAssertEqual(corrupt.clampedColumnCount, 6)
     }
+
+    func testHelpSheetAndAboutCreditsContent() {
+        let spy = SpyPhotoLibraryService(authorizationStatus: .notDetermined)
+        let model = AppViewModel(service: spy)
+        XCTAssertNil(model.activeSheet)
+
+        model.openHelpSheet()
+        XCTAssertEqual(model.activeSheet, .help)
+
+        model.openWelcomeSheet()
+        XCTAssertEqual(model.activeSheet, .welcome)
+
+        model.dismissSheet()
+        XCTAssertNil(model.activeSheet)
+
+        let credits = AlbumMintAbout.makeCredits().string
+        XCTAssertTrue(credits.contains("Designed by Bruno Dala Rosa"))
+        XCTAssertTrue(credits.contains("Proudly OpenSource"))
+    }
 }
