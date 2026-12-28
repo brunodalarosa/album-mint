@@ -46,8 +46,17 @@ git branch -d release/v1.1.0
 git push origin main develop v1.1.0
 ```
 
-## Non-Destructive Safety Contract
+## Non-Destructive Safety Contract & Module Boundaries
 
+- **`AlbumMintCore`** stays pure Swift (`Foundation` only — no `Photos`, `SwiftUI`, or `AppKit` imports).
 - All PhotoKit writes must stay isolated in `Sources/AlbumMintPhotoKit/PhotoKitAlbumWriter.swift`.
 - `scripts/audit.zsh` enforces zero destructive PhotoKit APIs (`deleteAssets:`, `removeAssets:`, `deleteAssetCollections:`, `setHidden:`, etc.) across both source and Mach-O binary. Do not weaken the allowlist.
+- Any new `L10n.text(...)` string must be added to all 4 `.lproj/Localizable.strings` files (`en`, `pt-BR`, `fr`, `es`) so `LocalizationTests` passes.
 - Keep `core.autocrlf=input` in Git and keep all helper scripts compatible with macOS `zsh` (`arm64`, BSD `sed`/`grep`).
+
+## Pull Request Checklist
+
+- Branch from `develop` (`feature/<slug>` or `bugfix/<slug>`), keeping PRs focused.
+- Add or update unit tests in `Tests/AlbumMintCoreTests/` for behavior or edge-case changes.
+- Run `swift test`, `./scripts/build.zsh --no-install`, and all 3 `scripts/audit.zsh` checks.
+- For visual/UI changes, attach a screenshot or short recording captured in `--demo` mode (`--demo-grid`, `--demo-map`, `--demo-confirm`).

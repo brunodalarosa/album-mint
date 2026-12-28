@@ -1179,4 +1179,33 @@ extension AppViewModelTests {
         XCTAssertTrue(credits.contains("Designed by Bruno Dala Rosa"))
         XCTAssertTrue(credits.contains("Proudly OpenSource"))
     }
+
+    func testDemoPreviewLaunchFlagsConfigureExpectedScreens() async {
+        let gridModel = AppViewModel(arguments: ["AlbumMint", "--demo", "--demo-grid"])
+        await waitUntilLoaded(gridModel)
+        // Allow post-load exclusion task to settle.
+        for _ in 0..<20 where gridModel.excludedIDs.isEmpty {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertTrue(gridModel.criteria.isDateEnabled)
+        XCTAssertTrue(gridModel.criteria.isPlaceEnabled)
+        XCTAssertFalse(gridModel.isMapExpanded)
+        XCTAssertNil(gridModel.activeSheet)
+        XCTAssertGreaterThan(gridModel.matchedItems.count, 5)
+        XCTAssertEqual(gridModel.excludedIDs.count, 1)
+
+        let mapModel = AppViewModel(arguments: ["AlbumMint", "--demo", "--demo-map"])
+        await waitUntilLoaded(mapModel)
+        XCTAssertTrue(mapModel.isMapExpanded)
+        XCTAssertNil(mapModel.activeSheet)
+        XCTAssertEqual(mapModel.criteria.placeFilter.radiusMeters, 1000, accuracy: 0.001)
+
+        let confirmModel = AppViewModel(arguments: ["AlbumMint", "--demo", "--demo-confirm"])
+        await waitUntilLoaded(confirmModel)
+        for _ in 0..<20 where confirmModel.activeSheet != .confirmNewAlbum {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(confirmModel.activeSheet, .confirmNewAlbum)
+        XCTAssertFalse(confirmModel.isMapExpanded)
+    }
 }
