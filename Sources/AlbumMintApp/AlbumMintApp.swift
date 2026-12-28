@@ -1,3 +1,4 @@
+import AlbumMintCore
 import SwiftUI
 
 @main
@@ -12,6 +13,11 @@ struct AlbumMintApp: App {
         .defaultSize(width: 1260, height: 820)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .help) {
+                Button(L10n.text("Welcome to AlbumMint")) {
+                    viewModel.openWelcomeSheet()
+                }
+            }
         }
     }
 }

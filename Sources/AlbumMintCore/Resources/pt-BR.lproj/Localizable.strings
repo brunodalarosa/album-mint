@@ -116,3 +116,13 @@
 "Dropped pin" = "Alfinete marcado";
 "Drag the pin or double-click to move it. Press and hold to grow the radius." = "Arraste o alfinete ou clique duas vezes para movê-lo. Mantenha o botão pressionado para aumentar o raio.";
 "View grid →" = "Ver grade →";
+"Welcome to AlbumMint" = "Boas-vindas ao AlbumMint";
+"Build Apple Photos albums from live filters — without ever deleting a photo." = "Crie álbuns no Fotos com filtros ao vivo — sem nunca apagar uma foto.";
+"Filter by Date, Place, and Time" = "Filtre por data, local e horário";
+"Toggle any mix of conditions in the sidebar. AlbumMint waits until a filter is active before reading photo metadata." = "Ative qualquer combinação na barra lateral. O AlbumMint só lê os metadados quando um filtro está ativo.";
+"Pin & Resize Directly on the Map" = "Marque e ajuste o raio no mapa";
+"Search an address, drag the pin smoothly, double-click anywhere to move it, or press and hold to grow the radius." = "Busque um endereço, arraste o alfinete, clique duas vezes para movê-lo ou pressione e segure para ampliar o raio.";
+"Preview Safely, Mint Non-Destructively" = "Revise com segurança e crie sem risco";
+"Click matches to exclude them or press Space to preview, then create a new album or append while skipping duplicates." = "Clique em itens para deixá-los de fora ou pressione Espaço para pré-visualizar, depois crie um álbum ou adicione sem duplicatas.";
+"Don’t show this again for this version" = "Não mostrar novamente nesta versão";
+"Continue" = "Continuar";

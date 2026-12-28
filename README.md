@@ -5,9 +5,9 @@ AlbumMint is a standalone macOS 26+ Swift/SwiftUI app built with Apple's Liquid 
 ## Features
 
 - **Automatic language selection** — AlbumMint follows macOS preferred languages and per-app overrides. It supports English, Brazilian Portuguese, French, and Spanish. English is the fallback when none match. Album names you enter stay exactly as written, apart from trimming surrounding whitespace.
-- **Three Toggleable Filter Conditions** (no library scan until at least one condition is active):
-  - **Date:** Inclusive calendar day range (`From` → `Through`) with quick presets (`This year`, `Last 30d`, `Last year`).
-  - **Place (MapKit):** Address/POI search (`MKLocalSearch` & autocomplete), draggable pin with translucent mint radius circle (`50 m` – `50 km`), double-click anywhere on the map or on a photo cluster to move the pin (without triggering MapKit zoom), press-and-hold to place the pin and smoothly grow the radius, 0.5 s debounced filtering on pin/radius edits, viewport-culled live photo clusters, sidebar mini-map and full-bleed expanded map, and missing-GPS count.
+- **Three Toggleable Filter Conditions** (no library scan until at least one condition is active; filter configuration persists across launches):
+  - **Date:** Inclusive calendar day range (`From` → `Through`, defaulting to `Last 30d`) with quick presets (`This year`, `Last 30d`, `Last year`).
+  - **Place (MapKit):** Address/POI search (`MKLocalSearch` & autocomplete), draggable pin with translucent mint radius circle (`50 m` – `50 km`, defaulting to `250 m`), double-click anywhere on the map or on a photo cluster to move the pin (without triggering MapKit zoom), press-and-hold to place the pin and smoothly grow the radius, 0.5 s debounced filtering on pin/radius edits, viewport-culled live photo clusters, sidebar mini-map and full-bleed expanded map, and missing-GPS count.
   - **Time of Day:** Inclusive clock-minute range in local Mac time, with automatic overnight wrap (`21:00 → 03:00`).
 - **Always-On Live Dry Run & Quick Preview:**
   - Vertical-first masonry photo grid (`2…6` column density slider).
