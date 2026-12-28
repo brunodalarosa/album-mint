@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to **AlbumMint** are documented in this file.
+
+## [1.0.0] — 2026-12-28
+
+### Added
+- **Standalone macOS 26+ Liquid Glass app (`AlbumMint`):** Built with native SwiftUI Liquid Glass (`NavigationSplitView`, `.glassEffect`, `GlassEffectContainer`, `.buttonStyle(.glass)` / `.glassProminent`) and a reproducible Concept A app icon (`scripts/make_app_icon.zsh`).
+- **Three toggleable filter conditions with zero-filter guard:**
+  - **Date:** Inclusive full calendar day range (`From` → `Through`) with `This year`, `Last 30d`, and `Last year` presets.
+  - **Place (MapKit):** Address/POI search (`MKLocalSearchCompleter` + `MKLocalSearch`), compact sidebar mini-map plus 1-click full-bleed **Expand Map**, viewport-culled live photo clusters, missing-GPS indicator, stationary 1:1 pin drag with live GPU `CAShapeLayer` radius circle (`50 m` – `50 km`), double-click on map or cluster to place pin (without triggering MapKit double-click zoom), press-and-hold to place pin and smoothly grow radius with a live radius pill, and 0.5 s debounced re-filtering.
+  - **Time of day:** Inclusive clock-minute range in local Mac time with automatic overnight wrap (`From > Through`).
+- **Always-on live dry run & quick preview:** Vertical-first masonry photo grid (`2…6` columns), native `.navigationSubtitle` live match/exclusion count, `Hide screenshots` and `All / Photos / Videos` toolbar controls, click-to-exclude/restore, arrow-key navigation, and Spacebar quick preview (`AVKit` video playback).
+- **Non-destructive album creation & appending:** Floating glass action bar with `Confirm new album` (including exact-name collision warning) and `Add to existing` (with live duplicate preview and automatic duplicate skipping), isolated in `PhotoKitAlbumWriter.swift` and verified by `scripts/audit.zsh` to contain zero deletion or destructive PhotoKit APIs.
+- **Localization & offline demo:** Bundled translations for `en`, `pt-BR`, `fr`, and `es` (including `InfoPlist.strings`), offline `--demo` synthetic library mode, 100k-item benchmark (`scripts/benchmark.zsh`), and 41 unit tests (`swift test`).
