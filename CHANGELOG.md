@@ -4,8 +4,10 @@ All notable changes to **AlbumMint** are documented in this file.
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-28
+
 ### Added
-- **Contributor README & Montreal screenshots:** Rewrote `README.md` for fast 60-second installation, clearer non-destructive audit instructions, and easier onboarding (inspired by Keepers), paired with synthetic Montreal `--demo` screenshots in `docs/screenshots/`.
+- **User-friendly README, privacy guarantees & Montreal screenshots:** Rewrote `README.md` with approachable, jargon-free intro copy, explicit **Private & Safe by Design** (zero telemetry, 100% on-device) documentation, 60-second install instructions, contributor guide, and synthetic Montreal `--demo` screenshots in `docs/screenshots/`.
 - **Demo screen jump flags:** Added `--demo-grid`, `--demo-map`, `--demo-confirm`, and `--demo-photos <dir>` (all gated on `--demo`) so contributors can jump directly to specific screens for UI testing and PR screenshots without touching real Photos libraries.
 
 ## [1.1.0] — 2026-12-28
